@@ -4,6 +4,23 @@
 
 Find a buried error before you trim your build log for a coding assistant. No API keys. No external AI calls.
 
+## Install in one command
+
+With Python 3.10+ in a virtual environment, install the CLI directly from GitHub. No API keys or runtime packages.
+
+```sh
+python -m pip install https://github.com/arihaanbhambri/contextzero/archive/refs/heads/main.zip
+```
+
+```sh
+czero demo
+czero triage build.log --find "missing config.ini" --context 2
+```
+
+**New in 0.2.1** · Match a literal phrase without regex, ignore case, and choose 0–20 surrounding lines. Matching lines get priority within the character budget. Leave out `--find` for automatic diagnostic keywords.
+
+[Watch the 12-second walkthrough](https://github.com/arihaanbhambri/contextzero/raw/refs/heads/main/log-demo.mp4) · [Star ContextZero](https://github.com/arihaanbhambri/contextzero) to find it again when your next build fails.
+
 | Sample input | Diagnostic excerpt |
 | --- | --- |
 | 1,000 build lines, one missing file | `720 ｜ Building module 720` <br> **`721 ｜ ERROR: missing config.ini`** <br> `722 ｜ Building module 722` |
@@ -14,7 +31,7 @@ Choose **Find errors** to see keyword matches with nearby context. Choose **Coll
 
 **Reproducible packing example** — 1,000 identical compile lines and one summary shrink from 37,035 to 125 characters. This deliberately repetitive sample is not typical or a token billing measurement. Run `python examples/benchmark.py` from the extracted kit.
 
-**[Download the full source kit](https://github.com/arihaanbhambri/contextzero/raw/refs/heads/main/ContextZero.zip)** · [Single Python file](https://github.com/arihaanbhambri/contextzero/raw/refs/heads/main/contextzero.py)
+**[Download the 0.2.0 modular source kit](https://github.com/arihaanbhambri/contextzero/raw/refs/heads/main/ContextZero.zip)** · [Single Python file](https://github.com/arihaanbhambri/contextzero/raw/refs/heads/main/contextzero.py)
 
 ## Quick start
 
@@ -29,9 +46,9 @@ python contextzero.py --help
 
 The demo uses sample data. Supply your own UTF-8 build log for the next two commands. Triage scans for diagnostic keywords and includes original line numbers. Packing can omit the middle of long logs.
 
-## Full installation
+## Modular edition (0.2.0)
 
-Extract ContextZero.zip and open the inner ContextZero directory. It includes modular source, tests, documentation and workflow templates. Install from that directory to enable Claude Code hooks. The standalone script and portable archive are for manual use.
+For the earlier modular edition, extract ContextZero.zip and open the inner ContextZero directory. It includes modular source, tests, documentation and workflow templates. Install from that directory to enable Claude Code hooks. The standalone script and portable archive are for manual use.
 
 
 
@@ -84,6 +101,8 @@ The dashboard reports character counts and a rough characters/4 token estimate, 
 - Local tests ran on Linux; the CI matrix is prepared for Windows, macOS and Linux, but has not run remotely.
 
 ## Development
+
+Run `python -m unittest test_cli` in this repository. For the 0.2.0 modular kit, run the following from the extracted folder.
 
 ```sh
 python -m unittest discover -s tests -v

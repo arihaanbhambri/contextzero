@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "contextzero-local"
+version = "0.2.1"
+description = "Local log triage and context packing for coding assistants"
+requires-python = ">=3.10"
+readme = "README.md"
+license = "Apache-2.0"
+
+[project.scripts]
+czero = "contextzero:main"
+contextzero = "contextzero:main"
+
+[tool.setuptools]
+py-modules = ["contextzero"]

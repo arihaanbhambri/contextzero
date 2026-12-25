@@ -1,6 +1,6 @@
 from __future__ import annotations
 """ContextZero — local context tools for deliberate, smaller prompts."""
-__version__ = "0.2.0"
+__version__ = "0.2.1"
 
 """Deterministic, explicitly lossy log packing; not a model tokenizer."""
 from dataclasses import dataclass
@@ -324,19 +324,19 @@ def select_files(root: Path, query: str, limit: int = 6, budget: int = 10000) ->
 """Extract diagnostic windows with original line numbers."""
 import re
 
-SIGNAL = re.compile(r'\b(?:errors?|failed|failure|fatal|panic|traceback|exception|denied|timeout|warnings?)\b|\w+Error:', re.I)
+SIGNAL = re.compile(r'\b(?:errors?|failed|failure|fatal|panic|traceback|exception|denied|timeout|warnings?)\b|\b\w+Error:', re.I)
 
 
-def triage(text, budget=4000):
+def triage(text, budget=4000, *, context=1, find=None):
     lines = redact(text).splitlines()
-    matches = [i for i, line in enumerate(lines) if SIGNAL.search(line)]
+    matches = [i for i, line in enumerate(lines) if (find.casefold() in line.casefold() if find else SIGNAL.search(line))]
     if not matches:
-        return 'No diagnostic keywords found. Check the original log.\n'
+        return 'No matches found. Check the original log.\n'
     header = f'{len(matches)} diagnostic lines in {len(lines)} lines. Excerpts only.\n'
     remaining = budget - len(header) - 40
     selected = {}
     # Prioritize matching lines before their neighbors.
-    for offset in (0, -1, 1):
+    for offset in [0] + [d for n in range(1, context+1) for d in (-n,n)]:
         for index in matches:
             i = index + offset
             if i in selected or not 0 <= i < len(lines):
@@ -518,6 +518,8 @@ def parser() -> argparse.ArgumentParser:
     sub = p.add_subparsers(dest='command', required=True)
     sub.add_parser('demo', help='Try a local example without writing any files')
     diag = sub.add_parser('triage', help='Find warnings and failures in a log, with line numbers')
+    diag.add_argument('--context', type=int, choices=range(21), default=1, metavar='0..20', help='Surrounding lines per match, subject to budget')
+    diag.add_argument('--find', help='Match this literal instead of diagnostic keywords, ignoring case')
     diag.add_argument('file', nargs='?', type=Path)
     diag.add_argument('--max-chars', type=_max_chars, default=4000)
     pack = sub.add_parser('pack', help='Compress repetitive plain-text logs from file or stdin')
@@ -654,7 +656,7 @@ def main(argv=None) -> int:
                 data = _read_bytes(sys.stdin.buffer)
             original = data.decode('utf-8')
             if args.command == 'triage':
-                sys.stdout.write(triage(original, args.max_chars))
+                sys.stdout.write(triage(original, args.max_chars, context=args.context, find=args.find))
                 return 0
             result = pack_log(redact(original), args.max_chars)
             _output(result)
