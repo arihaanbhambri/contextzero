@@ -4,7 +4,7 @@
 
 ContextZero compares two build logs by diagnostic code. It shows which counts changed and where to start reading. The comparison runs locally and leaves file paths and message bodies out of the results.
 
-[Team setup](TEAM.md) · [Browser demo for single logs](https://contextzero.platinumhimani.chatgpt.site) · [Report a bug](https://github.com/arihaanbhambri/contextzero/issues)
+[Team setup](TEAM.md) · [Website](https://sites.google.com/view/contextzero/home) · [Offline workbench](https://github.com/arihaanbhambri/contextzero/raw/refs/heads/main/workbench.html) · [Report a bug](https://github.com/arihaanbhambri/contextzero/issues)
 
 ## Run the example
 
@@ -49,7 +49,7 @@ czero demo
 | A custom phrase, ignoring case | `czero triage build.log --find "missing config" --context 3` |
 | Shorter repetitive output | `czero pack build.log --no-metrics` |
 
-File input and stdin accept up to 16 MiB of UTF-8 or BOM-marked UTF-16. Use `-` for stdin. The browser demo offers keyword search and compression. Code reports, JSON and custom search are CLI features.
+File input and stdin accept up to 16 MiB of UTF-8 or BOM-marked UTF-16. Use `-` for stdin. The offline workbench offers keyword search and compression. Code reports, JSON and custom search are CLI features.
 
 ## Before sharing a log
 
