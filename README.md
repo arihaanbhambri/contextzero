@@ -1,33 +1,38 @@
 # ContextZero
 
-Find the first useful line in a failed build. ContextZero reads a local log, counts repeated diagnostics by code and shows where to look in the original file. It runs on Python 3.10+ with no runtime dependencies.
+**What changed between the last green build and this one?**
 
-[Try the browser demo](https://contextzero.platinumhimani.chatgpt.site) · [Team setup](TEAM.md) · [Sample log](sample.log) · [Report a bug](https://github.com/arihaanbhambri/contextzero/issues)
+ContextZero compares two build logs by diagnostic code. It shows which counts changed and where to start reading. The comparison runs locally and leaves file paths and message bodies out of the results.
 
-## Try it in a minute
+[Team setup](TEAM.md) · [Browser demo for single logs](https://contextzero.platinumhimani.chatgpt.site) · [Report a bug](https://github.com/arihaanbhambri/contextzero/issues)
 
-[Download contextzero.py](https://github.com/arihaanbhambri/contextzero/raw/refs/heads/main/contextzero.py) and [sample.log](https://github.com/arihaanbhambri/contextzero/raw/refs/heads/main/sample.log) into the same folder. Open a terminal there. On Windows use `py` in place of `python3`.
+## Run the example
 
-```sh
-python3 contextzero.py report sample.log
+[Download the source](https://github.com/arihaanbhambri/contextzero/archive/refs/heads/main.zip), extract it, and open a terminal in the folder containing `contextzero.py`. Python 3.10 or later is enough. There’s nothing to install.
+
+```powershell
+py contextzero.py compare previous.log sample.log
 ```
+
+On macOS or Linux, replace `py` with `python3`.
 
 ```text
-6 lines | 2 error lines | 1 warning lines
-Severity  Code           Count   First    Last
-error     CS0246             2       4       5
-warning   CS8602             1       3       3
+error CS0246: 0 -> 2 (first at line 4)
 ```
 
-The compiler reported a missing type on line 4. The build runner repeated it on line 5. Two error lines can describe the same problem. To see the original messages and one nearby line on either side, run
+Both builds have the same nullable reference warning, so it drops out of the comparison. The new build mentions CS0246 twice. Look at [lines 4 and 5](sample.log#L4-L5) and you’ll see why. The compiler reported one missing type and the build runner repeated the message.
 
-```sh
-python3 contextzero.py triage sample.log --find CS0246 --context 1
+To inspect those lines with nearby context, run
+
+```powershell
+py contextzero.py triage sample.log --find CS0246 --context 1
 ```
+
+**What the comparison misses.** If one CS0246 disappears and another takes its place, the count stays the same. Always check the build result and original log before closing an issue.
 
 ## Install the short command
 
-In a virtual environment, install the current source with pip. For repeatable builds, use a reviewed [release](https://github.com/arihaanbhambri/contextzero/releases) at version 0.3.0 or later.
+In a virtual environment, install the current source with pip. For repeatable builds, use a reviewed [release](https://github.com/arihaanbhambri/contextzero/releases) at version 0.4.0 or later.
 
 ```sh
 python -m pip install https://github.com/arihaanbhambri/contextzero/archive/refs/heads/main.zip
@@ -36,6 +41,7 @@ czero demo
 
 | What you need | Command |
 | --- | --- |
+| Changed counts only | `czero compare previous.log sample.log` |
 | Counts without message text | `czero report build.log` |
 | Machine-readable output | `czero report build.log --format json` |
 | A nonzero status on error matches | `czero report build.log --fail-on error` |

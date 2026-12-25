@@ -1,0 +1,5 @@
+Starting build
+src/App.cs(9,12): warning CS8602: Dereference of a possibly null reference.
+Build succeeded.
+    1 Warning(s)
+    0 Error(s)

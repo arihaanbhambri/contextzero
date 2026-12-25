@@ -4,6 +4,18 @@
 
 Start with the synthetic sample. Check the output against lines 3–5 before trying a sanitized build log. Test cases should include a clean run, a repeated error, and a failure that contains no standard diagnostic keyword. Compare against the build system's actual status.
 
+### Comparing builds in CI
+
+Use logs from the same job, toolchain and verbosity level. Keep the build exit status separate. To get a short list of changed groups for a pull request, run
+
+```sh
+czero compare previous.log sample.log --format json
+```
+
+Each entry in `changes` has a severity, code, before and after counts, signed delta and first line in the current log (null for a removed group). By default, completed comparisons exit 0. Add `--fail-on-increase` to exit 1 when any group grows, even if the total falls. Invalid input or overflow exits 2.
+
+A clean comparison means only that the grouped counts match. Unrecognized codes share the OTHER bucket. Changing a logger can change counts even when source code is identical. MSBuild summary rows such as `0 Error(s)` are ignored.
+
 ### PowerShell and .NET
 
 From a repository containing a project or solution, with czero installed, save the build status before running any other command.

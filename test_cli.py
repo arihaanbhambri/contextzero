@@ -89,3 +89,32 @@ class Report(unittest.TestCase):
     def test_key_lines(self):
         text = '-----BEGIN PRIVATE KEY-----\nabc\n-----END PRIVATE KEY-----\nERROR'
         self.assertIn('4 | ERROR',cz.triage(text))
+
+class Compare(unittest.TestCase):
+    def test_msbuild_totals(self):
+        for line in [' 0 Error(s)', '0 Warning(s)', '  19 Error(s)', '0 errors']:
+            self.assertIsNone(cz.classify(line))
+
+    def test_warning_with_error_in_body(self):
+        self.assertEqual(cz.classify('##[warning]error rate high')[0],'warning')
+
+    def test_removed(self):
+        row, = cz.compare_logs('error CS0246', '')
+        self.assertEqual((row['delta'],row['first']),(-1,None))
+
+    def test_same_counts(self):
+        self.assertEqual(cz.compare_logs('warning NU1605 old','warning NU1605 new'),[])
+
+    def test_overflow(self):
+        with self.assertRaises(ValueError):
+            cz.compare_logs('', '\n'.join(f'error CS{i}' for i in range(1000,1510)))
+
+    def test_sample(self):
+        root = Path(__file__).resolve().parent
+        result = subprocess.run([sys.executable, str(Path(cz.__file__)), 'compare',
+                                 str(root/'previous.log'),str(root/'sample.log'),
+                                 '--format','json','--fail-on-increase'],
+                                capture_output=True, timeout=10)
+        self.assertEqual(result.returncode,1)
+        row, = json.loads(result.stdout)['changes']
+        self.assertEqual((row['code'],row['delta'],row['first']),('CS0246',2,4))

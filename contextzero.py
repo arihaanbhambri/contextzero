@@ -1,6 +1,6 @@
 from __future__ import annotations
 """ContextZero — local context tools for deliberate, smaller prompts."""
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 """Deterministic, explicitly lossy log packing; not a model tokenizer."""
 from dataclasses import dataclass
@@ -350,7 +350,14 @@ _KIND = re.compile(r'\btype=(error|warning)\b', re.I)
 
 def classify(line):
     """Return one severity and the first recognized code, or None."""
-    line = _ZERO.sub('', _ANSI.sub('', line))
+    line = _ANSI.sub('', line)
+    # MSBuild emits totals after the individual diagnostics.
+    if re.fullmatch(r'\s*\d+\s+(?:Warning|Error)\(s\)\s*', line, re.I):
+        return None
+    line = _ZERO.sub('', line)
+    if re.match(r'^\s*(?:##\[warning\]|::warning\b)', line, re.I):
+        code = _CODE.search(line)
+        return 'warning', code[0].upper() if code else 'OTHER'
     code = _CODE.search(line)
     issue = _KIND.search(line) if '##vso[task.logissue ' in line.lower() else None
     if issue:
@@ -385,6 +392,44 @@ def diagnostic_report(text):
         group['last'] = number
     ordered = sorted(groups.values(), key=lambda g: (g['severity'], -g['count'], g['first']))
     return dict(schema=1, lines=number, totals=totals, groups=ordered)
+
+
+def compare_logs(before, after):
+    """Compare counts, never infer that two messages describe the same bug."""
+    def index(text):
+        groups = diagnostic_report(text)['groups']
+        if any(g['code'] == 'OVERFLOW' for g in groups):
+            raise ValueError('too many distinct codes to compare; split the logs')
+        return {(g['severity'], g['code']): g for g in groups}
+
+    old, new = index(before), index(after)
+    changes = []
+    for key in sorted(old.keys() | new.keys()):
+        prior = old.get(key, {}).get('count', 0)
+        current = new.get(key, {}).get('count', 0)
+        if current != prior:
+            changes.append(dict(severity=key[0], code=key[1], before=prior,
+                                after=current, delta=current-prior,
+                                first=new.get(key, {}).get('first')))
+    return changes
+
+
+def compare_command(args):
+    with args.before.open('rb') as f:
+        before = decode_log(_read_bytes(f))
+    with args.after.open('rb') as f:
+        after = decode_log(_read_bytes(f))
+    changes = compare_logs(before, after)
+    if args.format == 'json':
+        print(json.dumps(dict(schema=1, changes=changes), indent=2))
+    elif not changes:
+        print('No changes in diagnostic counts.')
+    else:
+        for row in changes:
+            location = f" (first at line {row['first']})" if row['first'] else ''
+            print(f"{row['severity']} {row['code']}: "
+                  f"{row['before']} -> {row['after']}{location}")
+    return int(args.fail_on_increase and any(row['delta'] > 0 for row in changes))
 
 
 def print_report(report, fmt):
@@ -601,6 +646,12 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument('--project', type=Path, help='Project directory (default: current directory; Git root if available)')
     sub = p.add_subparsers(dest='command', required=True)
     sub.add_parser('demo', help='Try a local example without writing any files')
+    compare = sub.add_parser('compare', help='Compare diagnostic counts between two log files')
+    compare.add_argument('before', type=Path)
+    compare.add_argument('after', type=Path)
+    compare.add_argument('--format', choices=['text', 'json'], default='text')
+    compare.add_argument('--fail-on-increase', action='store_true',
+                         help='Exit 1 if any warning or error group grows')
     report = sub.add_parser('report', help='Count diagnostic lines by code without printing log text')
     report.add_argument('file', nargs='?', type=Path)
     report.add_argument('--format', choices=['text', 'json'], default='text')
@@ -729,6 +780,8 @@ def main(argv=None) -> int:
             except Exception as error:
                 print(f'contextzero hook: checkpoint unavailable ({type(error).__name__})', file=sys.stderr)
             return 0
+        if args.command == 'compare':
+            return compare_command(args)
         root = project_root(args.project)
         if args.command == 'demo':
             raw = 'Resolving build dependencies...\n' * 80 + 'ERROR: missing config.ini\nBuild failed\n'
