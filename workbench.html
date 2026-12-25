@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ContextZero — Find the failure in your build log</title>
+<meta name="description" content="Find diagnostic lines, keep their line numbers and trim logs for coding assistants. Try the free browser tool or install the Python CLI.">
+<style>*{box-sizing:border-box}body{margin:0;color:#122722;background:#f7f8f2;font:16px Arial,sans-serif}header>div,main{width:min(1120px,92%);margin:auto}header{border-bottom:1px solid #cdd6cd}header>div,footer,.bar,nav,strong{display:flex;align-items:center;justify-content:space-between;gap:12px}header>div,footer{padding:20px 0}strong{font-size:21px;letter-spacing:-1px}i{font:900 30px/38px Arial;text-align:center;background:#10251f;color:#70ffbc;border-radius:10px;width:38px}a{color:inherit;text-underline-offset:4px}nav,footer{font:bold 14px monospace;gap:26px}nav a{text-decoration:none}a:hover{color:#047451}.hero,#install,.work{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:22px}.hero{padding:62px 0 48px}small,.local{font:bold 12px monospace;color:#007754;letter-spacing:.6px}h1{font-size:clamp(46px,5.7vw,76px);letter-spacing:-.07em;line-height:1;margin:20px 0}em{font-style:normal;color:#007754}p{line-height:1.55;color:#50615b;max-width:490px}#plot{padding:24px 6%;transform:rotate(-4deg)}#grid{display:grid;grid-template-columns:repeat(50,1fr);gap:3px}b{height:7px;background:#abc7b6;border-radius:1px}b:nth-child(7n){opacity:.45}b:nth-child(721){background:#ff5727;transform:scale(2.3);box-shadow:0 0 0 2px #fff}#plot code{display:block;width:max-content;margin:14px auto;background:#122722;color:white;padding:9px;border-radius:6px;font-size:12px}h2{letter-spacing:-1px;margin:12px 0;font-size:26px}.work{gap:0;align-items:stretch;background:white;border-radius:18px;overflow:hidden;border:1px solid #c9d4cb;box-shadow:0 10px 26px #10251f0b}.work section{min-width:0;padding:0 18px}.bar{min-height:60px;font:13px monospace}.bar>:first-child{margin-right:auto}.dark,#install pre{background:#10251f;color:#b2cfc5}button,select,.file{font:inherit;color:inherit;background:transparent;border:1px solid #859d925e;border-radius:7px;padding:8px;cursor:pointer}option{color:black;background:white}button:hover,.file:hover{border-color:#009e69}#copy{background:#85ffc1;color:#10251f;font-weight:bold;padding-inline:18px}pre,textarea{font:14px/1.65 monospace;display:block;margin:0;width:100%;overflow:auto}textarea,#result{height:244px;resize:none;color:inherit;border:solid #83988b40;border-width:1px 0;padding:16px 0;white-space:pre-wrap;overflow-wrap:anywhere}#result{color:#8bffbe}.file{position:relative;overflow:hidden}.file input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}.file:focus-within{outline:2px solid blue}.hint{font-size:13px;max-width:none}#install{padding:56px 0}#install pre{padding:22px;border-radius:12px;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}footer{border-top:1px solid #cdd6cd}
+@media(max-width:760px){.hero,#install,.work{grid-template-columns:100%}.hero{padding:30px 0 8px;gap:0}#plot{display:none}header>div{padding:14px 0}nav,strong{gap:8px}nav,footer,.bar{font-size:12px}strong{font-size:17px}i{width:30px;font-size:24px;line-height:30px}.work section{padding:0 10px}textarea,#result{height:155px;font-size:12px}.bar{gap:4px;min-height:52px}.local{font-size:10px;letter-spacing:0}h2{font-size:20px}#install{padding:30px 0}button,select{padding:7px 4px}}
+</style>
+<header><div><strong><i>Ø</i> ContextZero</strong><nav><a href="#install">Install CLI</a><a href="https://github.com/arihaanbhambri/contextzero">GitHub ↗</a></nav></div></header>
+<main>
+<section class="hero"><div><small>OPEN SOURCE &nbsp; / &nbsp; LOG TRIAGE</small>
+<h1>1,000 lines.<br><em>One missing file.</em></h1>
+<p>Find the error hiding in a build log. Keep the line numbers and copy a shorter excerpt for your coding assistant.</p></div>
+<div id="plot" aria-hidden="true"><div id="grid"></div><code>↑ &nbsp;721 &nbsp; ERROR &nbsp;•&nbsp; missing config.ini</code></div></section>
+<div class="bar"><h2>Log workbench</h2><span class="local">● &nbsp; Runs in your browser</span></div>
+<div class="work">
+<section><div class="bar"><label for="raw">Input</label><select id="example" aria-label="Sample log"><option>Missing file</option><option>Test failure</option><option>Timeout</option><option>Custom log</option></select><button id="clear">Clear</button></div>
+<textarea spellcheck="false" autocomplete="off" id="raw" placeholder="Paste a log here or drop a text file" maxlength="1000000"></textarea>
+<div class="bar"><span id="size"></span><label class="file">Open file<input type="file" id="upload" accept=".log,.txt,text/plain"></label></div></section>
+<section class="dark"><div class="bar"><label for="mode">Output</label><select id="mode"><option>Find errors</option><option>Collapse repeats</option></select><button id="copy">Copy</button></div>
+<pre id="result" tabindex="0" aria-label="Processed output"></pre>
+<div class="bar"><span id="stats" role="status"></span><select id="budget" aria-label="Maximum output characters"><option value="1000">1k chars</option><option value="4000" selected>4k chars</option><option value="12000">12k chars</option></select></div></section></div>
+<p class="hint">Text files up to 1 MB. Common credentials are masked on a best-effort basis. Review before sharing. Keyword matching can miss errors. Collapsing repeats can omit the middle.</p>
+<section id="install"><div><small>PYTHON 3.10+ &nbsp; / &nbsp; APACHE 2.0</small><h2>Take it to your terminal.</h2><p>Download <a href="https://github.com/arihaanbhambri/contextzero/blob/main/contextzero.py">contextzero.py</a> and run it from the same folder. No API key or extra packages. Use py on Windows.</p></div><pre>python3 contextzero.py demo
+python3 contextzero.py triage build.log
+python3 contextzero.py pack build.log --max-chars 4000</pre></section>
+<footer><a href="https://github.com/arihaanbhambri/contextzero">Explore the source ↗</a><a href="https://github.com/arihaanbhambri/contextzero/issues">Report an issue ↗</a></footer></main><script>'use strict';
+const $ = id => document.getElementById(id);
+const raw = $('raw'), result = $('result'), example = $('example');
+$('grid').innerHTML = '<b></b>'.repeat(1000);
+function sample(){
+  const i=example.selectedIndex;
+  raw.value=i===0?Array.from({length:1000},(_,n)=>n===720?'ERROR: missing config.ini':'Building module '+(n+1)).join('\n'):
+    i===1?'Running tests\nFAILED test_cart\nAssertionError: expected 3, got 2\nFinished':
+    i===2?'Connecting to database\n'+'Retrying connection\n'.repeat(80)+'Timeout: no response after 30s\nClosing socket':'';
+  render();
+}
+function mask(s){
+  return s.replace(/-----BEGIN [^-\n]*PRIVATE KEY-----[\s\S]*?(?:-----END [^-\n]*PRIVATE KEY-----|$)/g,m=>m.split('\n').map(()=>'[PRIVATE KEY]').join('\n'))
+    .replace(/\b(authorization|api[_-]?key|access[_-]?token|secret|password)["']?[ \t]*[:=].*/gi,'$1=[REDACTED]')
+    .replace(/\b(?:Bearer[ \t]+|sk-|ghp_|github_pat_|xox[baprs]-)[\w.~+/=-]+/gi,'[REDACTED]');
+}
+function processLog(s,collapse,max){
+  const lines=mask(s).split('\n'), out=[];
+  if(!s)return '';
+  if(collapse){
+    for(let i=0,j;i<lines.length;i=j){
+      for(j=i+1;j<lines.length&&lines[i]===lines[j];j++);
+      out.push(lines[i]);
+      if(j-i>1)out.push('[repeated '+(j-i-1)+' more times]');
+    }
+    const full=out.join('\n'), n=Math.floor((max-32)/2);
+    return full.length<=max?full:full.slice(0,n)+'\n[… middle omitted …]\n'+full.slice(-n);
+  }
+  const matches=[];
+  lines.forEach((line,i)=>{if(/\b(errors?|failed|failure|fatal|panic|traceback|exception|denied|timeout|warnings?)\b|\b\w+Error:/i.test(line))matches.push(i)});
+  if(!matches.length)return 'No diagnostic keywords found. Check the original log.';
+  let room=max-55, count=0;
+  const selected=new Map();
+  for(const offset of [0,-1,1])for(const m of matches){
+    if(room<24)break;
+    const i=m+offset;
+    if(i<0||i>=lines.length||selected.has(i))continue;
+    let line=(i+1)+' | '+lines[i], limit=Math.min(510,room-1);
+    if(line.length>limit)line=line.slice(0,limit-1)+'…';
+    selected.set(i,line);room-=line.length+1;
+    if(!offset)count++;
+  }
+  return 'Showing '+count+' of '+matches.length+' matches\n\n'+[...selected.keys()].sort((a,b)=>a-b).map(i=>selected.get(i)).join('\n');
+}
+function render(){
+  const s=raw.value;
+  $('size').textContent=s.length.toLocaleString('en-US')+' chars';
+  $('copy').textContent='Copy';
+  if(s.length>1000000||s.split('\n',50002).length>50000){
+    result.textContent='';$('stats').textContent='Limit: 50k lines / 1M chars';return;
+  }
+  const text=processLog(s,$('mode').selectedIndex,+$('budget').value);
+  result.textContent=text;
+  $('stats').textContent=text.length+' chars'+(s&&text.length<s.length?' · '+Math.min(99,Math.round(100*(1-text.length/s.length)))+'% less':'');
+}
+function custom(){example.selectedIndex=3;render()}
+raw.oninput=custom;
+example.onchange=sample;
+$('mode').onchange=$('budget').onchange=render;
+$('clear').onclick=()=>{raw.value='';custom();raw.focus()};
+async function loadFile(f){
+  if(!f)return;
+  if(f.size>1000000)return alert('Choose a text file under 1 MB.');
+  try{raw.value=await f.text();custom()}catch{alert('Unable to read file.')}
+}
+$('upload').onchange=e=>{loadFile(e.target.files[0]);e.target.value=''};
+raw.ondragover=e=>e.preventDefault();
+raw.ondrop=e=>{e.preventDefault();loadFile(e.dataTransfer.files[0])};
+$('copy').onclick=async()=>{
+  if(!result.textContent)return;
+  try{await navigator.clipboard.writeText(result.textContent);$('copy').textContent='Copied'}catch{const r=document.createRange();r.selectNodeContents(result);getSelection().removeAllRanges();getSelection().addRange(r);$('copy').textContent='Selected'}
+};
+sample();
+</script></html>

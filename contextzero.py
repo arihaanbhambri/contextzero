@@ -1,6 +1,6 @@
 from __future__ import annotations
 """ContextZero — local context tools for deliberate, smaller prompts."""
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 """Deterministic, explicitly lossy log packing; not a model tokenizer."""
 from dataclasses import dataclass
@@ -82,7 +82,10 @@ _SECRET_PATTERNS = [
 
 def redact(text: str) -> str:
     for pattern, replacement in _SECRET_PATTERNS:
-        text = pattern.sub(replacement, text)
+        if replacement == "[REDACTED PRIVATE KEY]":
+            text = pattern.sub(lambda m: replacement + "\n" * m.group().count("\n"), text)
+        else:
+            text = pattern.sub(replacement, text)
     return text
 
 """Private local SQLite persistence; no service or background upload."""
@@ -653,7 +656,7 @@ def main(argv=None) -> int:
             if args.command == 'triage':
                 sys.stdout.write(triage(original, args.max_chars))
                 return 0
-            result = pack_log(original, args.max_chars)
+            result = pack_log(redact(original), args.max_chars)
             _output(result)
             _record(root, 'pack', original, result.text, args.no_metrics)
             return 0
@@ -731,3 +734,4 @@ def main(argv=None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+

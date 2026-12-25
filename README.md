@@ -1,6 +1,18 @@
 # ContextZero
 
-Find the error buried in a build log, shrink repetitive output, and save project handoffs locally.
+**[Open the interactive log workbench ↗](https://contextzero.platinumhimani.chatgpt.site)** · [Download the offline workbench](https://github.com/arihaanbhambri/contextzero/raw/refs/heads/main/workbench.html) · [Report an issue](https://github.com/arihaanbhambri/contextzero/issues)
+
+Find a buried error before you trim your build log for a coding assistant. No API keys. No external AI calls.
+
+| Sample input | Diagnostic excerpt |
+| --- | --- |
+| 1,000 build lines, one missing file | `720 ｜ Building module 720` <br> **`721 ｜ ERROR: missing config.ini`** <br> `722 ｜ Building module 722` |
+
+Choose **Find errors** to see keyword matches with nearby context. Choose **Collapse repeats** to condense noisy output. Browser processing stays in the page. Both modes are lossy.
+
+**What's new in 0.2.0** — The browser workbench, best-effort credential masking in the Python pack command, and preserved line numbers after multiline private key masking. Review excerpts before sharing. The run command can still print raw output.
+
+**Reproducible packing example** — 1,000 identical compile lines and one summary shrink from 37,035 to 125 characters. This deliberately repetitive sample is not typical or a token billing measurement. Run `python examples/benchmark.py` from the extracted kit.
 
 **[Download the full source kit](https://github.com/arihaanbhambri/contextzero/raw/refs/heads/main/ContextZero.zip)** · [Single Python file](https://github.com/arihaanbhambri/contextzero/raw/refs/heads/main/contextzero.py)
 
@@ -77,4 +89,5 @@ The dashboard reports character counts and a rough characters/4 token estimate, 
 python -m unittest discover -s tests -v
 python examples/benchmark.py
 ```
+
 
