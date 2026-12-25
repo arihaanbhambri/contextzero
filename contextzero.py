@@ -1,6 +1,6 @@
 from __future__ import annotations
 """ContextZero — local context tools for deliberate, smaller prompts."""
-__version__ = "0.2.1"
+__version__ = "0.3.0"
 
 """Deterministic, explicitly lossy log packing; not a model tokenizer."""
 from dataclasses import dataclass
@@ -73,19 +73,28 @@ def pack_log(text: str, max_chars: int = 12000) -> Packed:
 # Best-effort redaction for optional session excerpts. Not a DLP scanner.
 _SECRET_PATTERNS = [
     (re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/=-]+"), "Bearer [REDACTED]"),
-    (re.compile(r"(?is)-----BEGIN [^-\n]*PRIVATE KEY-----.*?-----END [^-\n]*PRIVATE KEY-----"), "[REDACTED PRIVATE KEY]"),
-    (re.compile(r"\b(?:sk-ant-|sk-proj-|sk-|ghp_|github_pat_|xox[baprs]-)[A-Za-z0-9_-]{8,}"), "[REDACTED]"),
-    (re.compile(r"(?i)(\b(?:api[_-]?key|access[_-]?token|secret|password)\s*[:=]\s*)(?:\"[^\"]*\"|'[^']*'|[^\s,;]+)"), r"\1[REDACTED]"),
-    (re.compile(r"(?i)(\bauthorization\s*[:=]\s*)[^\r\n]+"), r"\1[REDACTED]"),
+    (re.compile(r"\b(?:sk-|ghp_|github_pat_|xox[baprs]-)[A-Za-z0-9_-]{8,}"), "[REDACTED]"),
+    (re.compile(r"""(?i)(\b(?:api[_-]?key|(?:access|refresh|id)[_-]?token|client[_-]?secret|secret|password|pwd|authorization|accountkey|sharedaccesskey|sig|x-api-key|cookie)\b["']?[ \t]*[:=])[^\r\n]*"""), r"\1[REDACTED]"),
 ]
 
 
 def redact(text: str) -> str:
+    # Mask the entire line for key blocks, including incomplete pasted keys.
+    if 'PRIVATE KEY-----' in text:
+        block = False
+        output = []
+        for line in text.splitlines(keepends=True):
+            if '-----BEGIN ' in line and 'PRIVATE KEY-----' in line:
+                block = True
+            if block:
+                output.append('[REDACTED PRIVATE KEY]' + line[len(line.rstrip('\r\n')):])
+                if '-----END ' in line and 'PRIVATE KEY-----' in line:
+                    block = False
+            else:
+                output.append(line)
+        text = ''.join(output)
     for pattern, replacement in _SECRET_PATTERNS:
-        if replacement == "[REDACTED PRIVATE KEY]":
-            text = pattern.sub(lambda m: replacement + "\n" * m.group().count("\n"), text)
-        else:
-            text = pattern.sub(replacement, text)
+        text = pattern.sub(replacement, text)
     return text
 
 """Private local SQLite persistence; no service or background upload."""
@@ -324,12 +333,87 @@ def select_files(root: Path, query: str, limit: int = 6, budget: int = 10000) ->
 """Extract diagnostic windows with original line numbers."""
 import re
 
-SIGNAL = re.compile(r'\b(?:errors?|failed|failure|fatal|panic|traceback|exception|denied|timeout|warnings?)\b|\b\w+Error:', re.I)
+# Recognize line-oriented diagnostics without executing CI logging commands.
+_CODE = re.compile(
+    r'\b(?:CS|FS|BC|MSB|NETSDK|NU|TS|CA|AZ|SQL|AADSTS|TF|VS)[0-9]{3,8}\b',
+    re.I | re.ASCII,
+)
+_ERROR = re.compile(
+    r'##\[error\]|::error\b|\b(?:error[s]?|failed|failure|fatal|panic|'
+    r'traceback|exception|denied|timeout)\b|\b\w+Error:', re.I,
+)
+_WARNING = re.compile(r'\b(?:warnings?|warn)\b', re.I)
+_ZERO = re.compile(r'\b0[ \t]+(?:errors|warnings|failed)\b', re.I)
+_ANSI = re.compile(r'\x1b\[[0-?]*[ -/]*[@-~]')
+_KIND = re.compile(r'\btype=(error|warning)\b', re.I)
+
+
+def classify(line):
+    """Return one severity and the first recognized code, or None."""
+    line = _ZERO.sub('', _ANSI.sub('', line))
+    code = _CODE.search(line)
+    issue = _KIND.search(line) if '##vso[task.logissue ' in line.lower() else None
+    if issue:
+        severity = issue[1].lower()
+    elif _ERROR.search(line):
+        severity = 'error'
+    elif _WARNING.search(line):
+        severity = 'warning'
+    elif code and code[0].upper().startswith('AADSTS'):
+        severity = 'error'
+    else:
+        return None
+    return severity, code[0].upper() if code else 'OTHER'
+
+
+def diagnostic_report(text):
+    """Group by severity and code. No excerpts, paths or arbitrary log values."""
+    groups = {}
+    totals = {'error': 0, 'warning': 0}
+    number = 0
+    for number, line in enumerate(text.splitlines(), 1):
+        match = classify(line)
+        if not match:
+            continue
+        severity, code = match
+        totals[severity] += 1
+        if match not in groups and len(groups) >= 500:
+            code = 'OVERFLOW'
+        group = groups.setdefault((severity, code), dict(
+            severity=severity, code=code, count=0, first=number, last=number))
+        group['count'] += 1
+        group['last'] = number
+    ordered = sorted(groups.values(), key=lambda g: (g['severity'], -g['count'], g['first']))
+    return dict(schema=1, lines=number, totals=totals, groups=ordered)
+
+
+def print_report(report, fmt):
+    if fmt == 'json':
+        print(json.dumps(report, indent=2))
+        return
+    totals = report['totals']
+    print(f"{report['lines']} lines | {totals['error']} error lines | "
+          f"{totals['warning']} warning lines")
+    if not report['groups']:
+        print('No known diagnostics. Check the original log.')
+        return
+    print('Severity  Code           Count   First    Last')
+    for g in report['groups']:
+        print(f"{g['severity']:<10}{g['code']:<14}{g['count']:>6}"
+              f"{g['first']:>8}{g['last']:>8}")
+
+
+def decode_log(data):
+    encoding = 'utf-16' if data.startswith((b'\xff\xfe', b'\xfe\xff')) else 'utf-8-sig'
+    text = data.decode(encoding)
+    if '\x00' in text:
+        raise ValueError('expected UTF-8 or UTF-16 text with a byte order mark')
+    return text
 
 
 def triage(text, budget=4000, *, context=1, find=None):
     lines = redact(text).splitlines()
-    matches = [i for i, line in enumerate(lines) if (find.casefold() in line.casefold() if find else SIGNAL.search(line))]
+    matches = [i for i, line in enumerate(lines) if (find.casefold() in line.casefold() if find else classify(line))]
     if not matches:
         return 'No matches found. Check the original log.\n'
     header = f'{len(matches)} diagnostic lines in {len(lines)} lines. Excerpts only.\n'
@@ -517,6 +601,11 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument('--project', type=Path, help='Project directory (default: current directory; Git root if available)')
     sub = p.add_subparsers(dest='command', required=True)
     sub.add_parser('demo', help='Try a local example without writing any files')
+    report = sub.add_parser('report', help='Count diagnostic lines by code without printing log text')
+    report.add_argument('file', nargs='?', type=Path)
+    report.add_argument('--format', choices=['text', 'json'], default='text')
+    report.add_argument('--fail-on', choices=['never', 'error', 'warning'], default='never',
+                        help='Exit 1 for errors, or for warnings and errors')
     diag = sub.add_parser('triage', help='Find warnings and failures in a log, with line numbers')
     diag.add_argument('--context', type=int, choices=range(21), default=1, metavar='0..20', help='Surrounding lines per match, subject to budget')
     diag.add_argument('--find', help='Match this literal instead of diagnostic keywords, ignoring case')
@@ -648,13 +737,20 @@ def main(argv=None) -> int:
             print(result.text)
             print(triage(raw), end='')
             return 0
-        if args.command in ('pack', 'triage'):
-            if args.file:
+        if args.command in ('pack', 'triage', 'report'):
+            if args.file and str(args.file) != '-':
                 with args.file.open('rb') as file:
                     data = _read_bytes(file)
             else:
                 data = _read_bytes(sys.stdin.buffer)
-            original = data.decode('utf-8')
+            original = decode_log(data)
+            if args.command == 'report':
+                report = diagnostic_report(original)
+                print_report(report, args.format)
+                totals = report['totals']
+                if args.fail_on == 'never':
+                    return 0
+                return int(bool(totals['error'] or (args.fail_on == 'warning' and totals['warning'])))
             if args.command == 'triage':
                 sys.stdout.write(triage(original, args.max_chars, context=args.context, find=args.find))
                 return 0
@@ -736,4 +832,3 @@ def main(argv=None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-

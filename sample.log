@@ -1,0 +1,6 @@
+Starting build
+  Restore completed
+src/App.cs(9,12): warning CS8602: Dereference of a possibly null reference.
+src/App.cs(12,7): error CS0246: The type or namespace name 'Widget' could not be found
+##[error]src/App.cs(12,7): error CS0246: The type or namespace name 'Widget' could not be found
+Finishing build
