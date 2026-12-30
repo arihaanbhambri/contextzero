@@ -56,6 +56,15 @@ The CI check exits 1 if any group grows, 0 otherwise, and 2 for invalid input. C
 
 Matching is heuristic. In single-line JSON objects a recognized string level or severity takes precedence over message keywords. Unrecognized diagnostic codes share the OTHER group. Use a literal search for messages the matcher misses.
 
+Save these two lines as `app.jsonl` in the project root.
+
+```jsonl
+{"level":"info","msg":"last error fixed"}
+{"level":"error","code":"TS2345","msg":"bad argument"}
+```
+
+Run `python3 contextzero.py report app.jsonl` (`py contextzero.py report app.jsonl` on Windows). The report counts `TS2345` once, on line 2. Line 1 mentions an error, but its `level` is `info`.
+
 ## How much does it shrink?
 
 ![Character savings on three synthetic logs. Retry storm 99.95%, mixed jobs 56.46%, unique lines 0%.](contextzero.gif)
