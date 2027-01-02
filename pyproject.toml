@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "contextzero-local"
-version = "0.5.0"
+version = "0.6.0"
 description = "Local log triage and context packing for coding assistants"
 requires-python = ">=3.10"
 readme = "README.md"

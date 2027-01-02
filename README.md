@@ -3,6 +3,43 @@
 Find what changed between two builds without pasting the whole log into a chat.
 
 **[Try the browser demo](https://arihaanbhambri.github.io/contextzero/)** · [Download source](https://github.com/arihaanbhambri/contextzero/archive/refs/heads/main.zip) · [Connect an editor](EDITORS.md) · [Team setup](TEAM.md)
+## One error before. One error after. What changed?
+
+Yesterday the compiler couldn't find `Cart`. Today it can't find `User`. Both builds report one CS0246. Counting codes hides the swap.
+
+[Watch the 9-second example](swap.mp4) or run it from the extracted source with Python 3.10+. No packages, account or API key required. On Windows use `py` in place of `python3`.
+
+```sh
+python3 contextzero.py swap-demo
+```
+
+```text
+Before: error CS0246: Missing Cart
+After:  error CS0246: Missing User
+
+error CS0246 +1  old line -  new line 1
+error CS0246 -1  old line 1  new line -
+```
+
+### Check your own builds
+
+```sh
+python3 contextzero.py diff previous.log sample.log --format markdown
+python3 contextzero.py diff previous.log sample.log --errors-only --unique --fail-on-new
+```
+
+The second command intentionally exits 1 on the sample. Replace the filenames with two runs of the same job. Use `--format json` for scripts. Reports show codes, counts and log positions without copying full messages. Review codes before sharing.
+
+| Question | Command |
+| --- | --- |
+| Did the number of errors per code change? | `compare before.log after.log` |
+| Which diagnostic lines appeared or disappeared? | `diff before.log after.log --unique` |
+| Should CI flag a previously unseen error line? | `diff before.log after.log --errors-only --fail-on-new` |
+
+`diff` ignores ANSI colors and outer whitespace. It matches the rest of each recognized line exactly. Timestamps, runner prefixes and source locations can create extra changes. The two differently prefixed lines in the sample therefore appear separately. Log positions point to the first occurrence. Inputs are limited to 10,000 distinct diagnostics per file. Exit 2 indicates an input or usage error. Keep the build's own exit status.
+
+If this caught a regression, [star ContextZero](https://github.com/arihaanbhambri/contextzero) to find it again. If it missed one, [send a synthetic example](https://github.com/arihaanbhambri/contextzero/issues/new).
+
 
 ## Two error lines, one missing type
 

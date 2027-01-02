@@ -1,6 +1,6 @@
 from __future__ import annotations
 """ContextZero — local context tools for deliberate, smaller prompts."""
-__version__ = "0.5.0"
+__version__ = "0.6.0"
 
 """Deterministic, explicitly lossy log packing; not a model tokenizer."""
 from dataclasses import dataclass
@@ -434,6 +434,65 @@ def diagnostic_report(text):
     return dict(schema=1, lines=number, totals=totals, groups=ordered)
 
 
+def compare_lines(before, after, *, errors_only=False, unique=False):
+    """Match full diagnostics locally. Only return codes, counts and locations."""
+    def index(text):
+        groups = {}
+        for number, raw in enumerate(text.splitlines(), 1):
+            line = _ANSI.sub('', raw).strip()
+            kind = classify(line)
+            if not kind or (errors_only and kind[0] != 'error'):
+                continue
+            key = (*kind, line)
+            if key not in groups:
+                if len(groups) >= 10000:
+                    raise ValueError('over 10000 distinct diagnostics; split the logs')
+                groups[key] = [number, 1]
+            elif not unique:
+                groups[key][1] += 1
+        return groups
+
+    old, new = index(before), index(after)
+    rows = []
+    for key in dict.fromkeys([*new, *old]):
+        previous, left = old.get(key, (None, 0))
+        first, right = new.get(key, (None, 0))
+        if left != right:
+            rows.append(dict(severity=key[0], code=key[1], before=left,
+                             after=right, delta=right-left, previous=previous,
+                             first=first))
+    return rows
+
+
+def line_command(args):
+    if args.command == 'swap-demo':
+        before = 'error CS0246: Missing Cart'
+        after = 'error CS0246: Missing User'
+        print(f'Before: {before}\nAfter:  {after}\n')
+    else:
+        def read(path):
+            with path.open('rb') as stream:
+                return decode_log(_read_bytes(stream))
+        before, after = read(args.before), read(args.after)
+    rows = compare_lines(before, after, errors_only=args.errors_only, unique=args.unique)
+    if args.format == 'json':
+        print(json.dumps(dict(schema=1, mode='lines', unique=args.unique,
+                              errors_only=args.errors_only, changes=rows), indent=2))
+    elif args.format == 'markdown' and rows:
+        print('| Severity | Code | Change | Old log line | New log line |')
+        print('| --- | --- | ---: | ---: | ---: |')
+        for row in rows:
+            print(f"| {row['severity']} | {row['code']} | {row['delta']:+d} | "
+                  f"{row['previous'] or '-'} | {row['first'] or '-'} |")
+    elif not rows:
+        print('No matching diagnostic lines changed.')
+    else:
+        for row in rows:
+            print(f"{row['severity']} {row['code']} {row['delta']:+d}  "
+                  f"old line {row['previous'] or '-'}  new line {row['first'] or '-'}")
+    return int(args.fail_on_new and any(r['before'] == 0 for r in rows))
+
+
 def compare_logs(before, after):
     """Compare counts, never infer that two messages describe the same bug."""
     def index(text):
@@ -706,6 +765,16 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument('--version', action='version', version=f'ContextZero {__version__}')
     p.add_argument('--project', type=Path, help='Project directory (default: current directory; Git root if available)')
     sub = p.add_subparsers(dest='command', required=True)
+    for name, help_text in [('diff', 'Match full diagnostic lines across builds'),
+                            ('swap-demo', 'Try a same-code regression in memory')]:
+        diff = sub.add_parser(name, help=help_text)
+        if name == 'diff':
+            diff.add_argument('before', type=Path)
+            diff.add_argument('after', type=Path)
+        diff.add_argument('--unique', action='store_true', help='Ignore repeat counts')
+        diff.add_argument('--errors-only', action='store_true', help='Skip warnings')
+        diff.add_argument('--fail-on-new', action='store_true', help='Exit 1 for unseen lines')
+        diff.add_argument('--format', choices=['text', 'json', 'markdown'], default='text')
     sub.add_parser('demo', help='Try a local example without writing any files')
     compare = sub.add_parser('compare', help='Compare diagnostic counts between two log files')
     compare.add_argument('before', type=Path)
@@ -841,6 +910,8 @@ def main(argv=None) -> int:
             except Exception as error:
                 print(f'contextzero hook: checkpoint unavailable ({type(error).__name__})', file=sys.stderr)
             return 0
+        if args.command in ("swap-demo", "diff"):
+            return line_command(args)
         if args.command == 'compare':
             return compare_command(args)
         root = project_root(args.project)
